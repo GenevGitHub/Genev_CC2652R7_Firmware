@@ -31,8 +31,8 @@ extern "C"
 /*********************************************************************
  * CONSTANTS
  */
-#define RPM_SAMPLES                                               3     // Moving average sampling to smooth out rpm measurements. Min. 1 - Max 5
-#define BRAKE_AND_THROTTLE_SAMPLES                                10//8     // Moving average sampling to smooth out throttle and brake adc input (3-10 recommended)
+#define RPM_SAMPLES                                               3  // Moving average smoothing, but rpm must be as instantaneous as possible. Min. 1 - Max 5
+#define BRAKE_AND_THROTTLE_SAMPLES                                10//8 // Moving average sampling to smooth out throttle and brake input (3-10 recommended)
 
 #define KICKSTART_STATE                                         0x00
 #define BRAKESTART_STATE                                        0x01
@@ -71,12 +71,12 @@ extern "C"
 #define NORMAL_MODE_LEISURE_ACCELERATION_THRESHOLD                40//40    // rpm per second
 #define NORMAL_MODE_SPORTS_ACCELERATION_THRESHOLD                 40//40    // rpm per second
 
-#define MAX_IQ_DECREMENT_PERCENT                                  8
-#define MAX_IQ_INCREMENT_PERCENT                                  15//12
-#define DELTA_ERROR_THRESHOLD                                     80// delta error = delta rpm
+#define MAX_IQ_DECREMENT_PERCENT                                  20
+#define MAX_IQ_INCREMENT_PERCENT                                  20//15
+#define DELTA_ERROR_THRESHOLD                                     70// delta error = delta rpm
 #define K_VOLT_EXP                                                0.5
-#define THROTTLE_FACTOR_CEILING                                   2.7//2.5
-#define THROTTLE_FACTOR_EXP1                                      1.5//1.5
+#define THROTTLE_FACTOR_CEILING                                   3//2.7
+#define THROTTLE_FACTOR_EXP1                                      1.0//1.5
 #define THROTTLE_FACTOR_EXP2                                      1.0//1.0
 //Speed modes
 #define BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE                       0x00
@@ -94,10 +94,10 @@ extern "C"
 #define BRAKE_AND_THROTTLE_DIRECT_MODE_REDUCTION_RATIO_LEISURE    50        //50%   IQmax = 10000 -> 8888.9 mA
 #define BRAKE_AND_THROTTLE_DIRECT_MODE_REDUCTION_RATIO_SPORTS     55        //55%   IQmax = 11000 -> 9777.8 mA
 
-/**** Normal Law TORQUEIQ reduction ratio - IQmax = 20000  ****/
-#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_AMBLE       86        //90%   IQmax = 18000 -> 16028 mA RMS
-#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_LEISURE     86        //85%   IQmax = 17000 -> 15138 mA RMS
-#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_SPORTS      86        //
+/**** Normal Law TORQUEIQ reduction ratio - IQ_ceiling = 20000  ****/
+#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_AMBLE       88        //90%   IQmax = 18000 -> 16028 mA RMS
+#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_LEISURE     88        //88%   IQmax = 17600 -> 15672 mA RMS
+#define BRAKE_AND_THROTTLE_SPEED_MODE_REDUCTION_RATIO_SPORTS      88        //86%   IQmax = 17200 -> 15316 mA RMS
 
 //Speed mode ramp rate (acceleration) in milliseconds
 #define BRAKE_AND_THROTTLE_RAMPRATE_AMBLE                         4000      // default: RAMPRATEs are set but not used.

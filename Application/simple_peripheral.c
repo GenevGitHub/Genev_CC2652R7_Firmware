@@ -735,9 +735,9 @@ static void SimplePeripheral_taskFxn(UArg a0, UArg a1)
 
       SimplePeripheral_init();
 
-/********************************************************
-*            Non-Volatile Storage via SNV
-* ******************************************************/
+/**********************************************************************************************************************
+*                               Non-Volatile Storage via SNV
+* ********************************************************************************************************************/
   /* clear and set Buffer SNV_NV_ID80 for the first time */
       /*  Firstly, read the memory in SNV_NV_ID80 sector  */
       snv_status = osal_snv_read(SNV_NV_ID80, sizeof(snv_internal_80), (uint32_t *)snv_internal_80);
@@ -758,7 +758,7 @@ static void SimplePeripheral_taskFxn(UArg a0, UArg a1)
       snv_status = osal_snv_write(SNV_NV_ID80, sizeof(snv_internal_80), ptrUDBuffer);
 #endif // HARD_OVERRIDE_NVS
 
-  /****    read memory again after reset     ****/
+  /****    read memory again after reset to update data    ****/
       snv_status = osal_snv_read(SNV_NV_ID80, sizeof(snv_internal_80), (uint32_t *)snv_internal_80);
 
 /**************** End Non-Volatile Storage via SNV *************************/
@@ -772,31 +772,25 @@ static void SimplePeripheral_taskFxn(UArg a0, UArg a1)
      * UDHAL_init must be called before Hardware and Applications
      **************************************************************************/
       sp_i2cOpenStatus = UDHAL_init();
-
       /* Set up initial data values after reading from NVS memory  */
       brake_and_throttle_setSpeedMode(snv_internal_80[SNV_BUFFER_SIZE - 4]);   // set initial speedMode = snv_internal_80[28] in brake_and_throttle.c
       pot_setDeviceUpTime(snv_internal_80[SNV_BUFFER_SIZE - 1]);    // read and set initial device uptime in power_on_time.c
-
       /********* motor_contol_init must be called before data_analytics_init **********/
       STM32MCP_init();  // -> timer2_Start
       motor_control_init();
-
       /********* led_display_init() must be called before data_analytics_init(),
-       * brake_and_throttle_init() and lights_init() ********************************/
-      if (!(ptr_sysFatalError->I2Cfailure))
+       *   brake_and_throttle_init() and lights_init() ********************************/
+      if (!(ptr_sysFatalError->I2Cfailure)) //alternatively, if(I2C failure == 0) or if(sp_i2cOpenStatus == 1)
       {  /**** if i2c opened successfully, i.e. sp_sysFatalError = 0 (no error)  ****/
           /* Both ALS and led_display require successful open of i2c to function  */
           led_display_init();
       }
-
       data_analytics_init();
-
       brake_and_throttle_init();
-
       lights_init(sp_i2cOpenStatus, ptr_sysFatalError->UARTfailure, snv_internal_80[SNV_BUFFER_SIZE - 2]);       // set initial light Mode = snv_internal_80[30]
 
-      /***** SYSTEM FATAL ERROR Check. Note SUCCESS = 0, FAILURE = 1 ******************/
-      /*****            Must be activated after led_display_init()                   *****/
+      /*****    SYSTEM FATAL ERROR Check. Note SUCCESS = 0, FAILURE = 1 ******************/
+      /*****       Must not be activated before led_display_init()                   *****/
       if ((ptr_sysFatalError->UARTfailure) || (ptr_sysFatalError->I2Cfailure) ||
               (ptr_sysFatalError->PWMfailure) || (ptr_sysFatalError->ADCfailure) || (ptr_sysFatalError->Otherfailure))
       {
@@ -808,13 +802,11 @@ static void SimplePeripheral_taskFxn(UArg a0, UArg a1)
               ptr_charVal = (ptr_sp_profileCharVal->ptr_dash_charVal->ptr_dashErrorCode);
               profile_setCharVal(ptr_charVal, DASHBOARD_ERROR_CODE_LEN, SYS_FATAL_ERROR_CODE);
           }
-
           /**** system (CPU) fatal error has occurred
            *    Device should be instructed to reset / shut down
            *    Contact technical customer service if error persist
            *****/
           //      Go to error handling
-
       }
 
     /**************************************************************************************************************************

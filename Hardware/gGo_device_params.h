@@ -79,8 +79,9 @@ extern "C"
 #define COEFF01                             0.2156          // kg/km
 #define COEFF02                             0.000386        // kg/W-hr
 #define BCF                                 0.80             // Battery Capacity Factor - e.g. 70% - 80%
-#define CRIT_HEATSINKTEMPOFFSET50C          150             // Critical Heatsink Temperature + 50 degrees C
-#define CRIT_MOTORTEMPOFFSET50C             170             // Critical Motor Temperature + 50 degrees C
+#define CRIT_HEATSINKTEMPOFFSET50C          150             // Critical Heatsink Temperature (100) + 50 degrees C
+#define CRIT_MOTORTEMPOFFSET50C             150             // Critical Motor Temperature (100) + 50 degrees C
+#define CONTROLLER_TEMP_HIGH_THRESHOLD      126             // Degrees plus 50 (temp = 126 - 50 = 76 degrees C)
 /*********************************************************************************************
  *  Unit Conversion
  *********************************************************************************************/
@@ -100,7 +101,8 @@ extern "C"
 #define FRICTION_TORQUE                     0.1916  // Nm
 #define DAMPING_CONSTANT                    0.00343 // Nm/(rad/s)
 #define MOTOR_INDUCTANCE                    680     // Line-to-Line (micro H)
-#define P_CALIBRAION_FACTOR                 1     // Calibration Factor
+#define P_CALIBRAION_FACTOR                 1.1//1.075     // Mechanical Power Calibration Factor
+#define MOTOR_INERTIA                       0.015   // kgm2 - estimation
 /*********************************************************************************************
  *  Battery Status Colours
  *********************************************************************************************/
@@ -144,16 +146,16 @@ extern "C"
 #define PHASE_I_ERROR_PRIORITY              0x06    // 6: Phase current error priority              (LED display error code 2A)
 #define CONTROLLER_TEMP_ERROR_PRIORITY      0x07    // 7: Controller temperature error priority     (LED display error code 2F)
 #define HALL_SENSOR_ERROR_PRIORITY          0x08    // 8: Hall sensor error priority                (LED display error code 3A)
-#define MOTOR_TEMP_ERROR_PRIORITY           0x09    // 9: Motor temperature error priority          (LED display error code 3C)
-#define DASH_COMM_ERROR_PRIORITY            0x0A    // 10: Dashboard communication error priority    (LED display error code 0A)
-#define THROTTLE_ERROR_PRIORITY             0x10    // 17:Throttle error priority                   (LED display error code 0C)
+#define SPEED_FB_ERROR_PRIORITY             0x09    // 9: Speed feedback error priority             (LED display error code 3E)    Added 2026/09/19
+#define MOTOR_TEMP_ERROR_PRIORITY           0x0A    // 10: Motor temperature error priority          (LED display error code 3C)
+#define DASH_COMM_ERROR_PRIORITY            0x0B    // 11: Dashboard communication error priority    (LED display error code 0A)
+#define THROTTLE_ERROR_PRIORITY             0x10    // 16: Throttle error priority                   (LED display error code 0C)
 
 // Minor hardware/firmware/software errors
-#define BRAKE_ERROR_PRIORITY                0x1A    // 16:Brake error priority                      (LED display error code 0E)
+#define BRAKE_ERROR_PRIORITY                0x1A    // 20: Brake error priority                      (LED display error code 0E)
 
 // Warnings
-#define BATTERY_CRITICALLY_LOW_PRIORITY     0x20    // 32:Battery level critically low warning
-#define CONTROLLER_TEMP_HIGH_THRESHOLD      124     // Degrees plus 50 (temp = 125 - 50 = 75 degrees C)
+#define BATTERY_CRITICALLY_LOW_PRIORITY     0x20    // 32: Battery level critically low warning
 /*********************************************************************************************/
 /**  LED Display and MOBILE APP Error Codes  **/
 /*********************************************************************************************/
@@ -169,6 +171,8 @@ extern "C"
 #define CONTROLLER_TEMP_ERROR_CODE          0x2F    // Let it cool before use again.  The e-scooter's throttle response will automatically unlock when temp drop below the pre-set value.
 #define HALL_SENSOR_ERROR_CODE              0x3A    // Restart, contact genev technical / customer services or approved distributor for inspection and repair
 #define MOTOR_TEMP_ERROR_CODE               0x3C    // Let it cool before use again.   The e-scooter's throttle response will automatically unlock when temp drop below the pre-set value.
+#define MOTOR_SPEED_FB_ERROR_CODE           0x3E    // Added 2026/09/19 Restart, contact genev technical / customer services or approved distributor for inspection and repair
+
 #define DASH_COMM_ERROR_CODE                0x0A    // Restart, contact genev technical / customer services or approved distributor for inspection and repair
 #define THROTTLE_ERROR_CODE                 0x0C    // check throttle connection with Dashboard.  Restart, contact genev technical / customer services or approved distributor for inspection and repair in problem persists.
 #define BRAKE_ERROR_CODE                    0x0E    // check brake connection with Dashboard.  Restart, contact genev technical / customer services or approved distributor for inspection and repair in problem persists.
@@ -180,49 +184,49 @@ extern "C"
  *********************************************************************************************/
 #ifdef REGION0  // Test, USA, Canada
 #define REG_MAXPOUT                         300 //Watt
-#define REG_CEILING_RPM                     655 // 25 Km/hr
+#define REG_CEILING_RPM                     650 // 24 Km/hr
 #define REG_MINP_RPM                        0
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  300 //
-#define CEILINGSPEED_LEISURE                470 //
+#define CEILINGSPEED_LEISURE                458 //
 #define CEILINGSPEED_SPORTS                 REG_CEILING_RPM
 #endif // REGION0
 
 #ifdef REGION1  // Hong Kong, Singapore
-#define REG_MAXPOUT                         250 //Watt
-#define REG_CEILING_RPM                     630 // 24 km/h
+#define REG_MAXPOUT                         300 //Watt
+#define REG_CEILING_RPM                     650 // 24 km/h
 #define REG_MINP_RPM                        75
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  300 // 11.3 Km/hr
-#define CEILINGSPEED_LEISURE                470 // 17.7 Km/hr
+#define CEILINGSPEED_LEISURE                458 // 17.0 Km/hr
 #define CEILINGSPEED_SPORTS                 REG_CEILING_RPM
 // We can set sports mode max speed to different value lower than the regulation maximum speed.
 // The set value shall be less than or equal to regulation max speed.
 #endif // REGION1
 
-#ifdef REGION2  // Japan (24km/hr max)
-#define REG_MAXPOUT                         250 //Watt
-#define REG_CEILING_RPM                     630 //  24 km/hr
+#ifdef REGION2  // Japan (24km/hr max) - EU (25km/hr max), Australia except Melbourne, New Zealand,
+#define REG_MAXPOUT                         255 //Watt
+#define REG_CEILING_RPM                     650 //  24 km/hr
 #define REG_MINP_RPM                        75
 //Speed mode maximum "powered" speed in RPM
-#define CEILINGSPEED_AMBLE                  278 //  11.3 Km/hr
-#define CEILINGSPEED_LEISURE                470 //  17.7 Km/hr
+#define CEILINGSPEED_AMBLE                  278 //  10.5 Km/hr
+#define CEILINGSPEED_LEISURE                458 //  17.0 Km/hr
 #define CEILINGSPEED_SPORTS                 REG_CEILING_RPM
 #endif // REGION2
 
-#ifdef REGION3  // EU (25km/hr max), Australia except Melbourne, New Zealand,
-#define REG_MAXPOUT                         250 //Watt
-#define REG_CEILING_RPM                     655 // 25 km/hr
-#define REG_MINP_RPM                        75
+#ifdef REGION3  //
+#define REG_MAXPOUT                         255 //Watt
+#define REG_CEILING_RPM                     605 // 22 km/hr
+#define REG_MINP_RPM                        80
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  300 //  274 = 10.5 km/hr
-#define CEILINGSPEED_LEISURE                470 //  = 18 km/hr
+#define CEILINGSPEED_LEISURE                422 //  = 16 km/hr
 #define CEILINGSPEED_SPORTS                 REG_CEILING_RPM
 #endif // REGION3
 
 #ifdef REGION4  // VIC Australia and Germany
-#define REG_MAXPOUT                         250 //Watt
-#define REG_CEILING_RPM                     530 // 20 km/hr
+#define REG_MAXPOUT                         255 //Watt
+#define REG_CEILING_RPM                     540 // 20 km/hr
 #define REG_MINP_RPM                        75
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  270 // 261 RPM = 10 km/hr
@@ -231,8 +235,8 @@ extern "C"
 #endif // REGION4
 
 #ifdef REGION5 //
-#define REG_MAXPOUT                         275 //Watt
-#define REG_CEILING_RPM                     530 // 20 km/hr
+#define REG_MAXPOUT                         280 //Watt
+#define REG_CEILING_RPM                     540 // 20 km/hr
 #define REG_MINP_RPM                        75
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  270 //
@@ -242,7 +246,7 @@ extern "C"
 
 #ifdef REGION6 //
 #define REG_MAXPOUT                         300 // Watt
-#define REG_CEILING_RPM                     530 // 20 km/hr
+#define REG_CEILING_RPM                     540 // 20 km/hr
 #define REG_MINP_RPM                        75
 //Speed mode maximum "powered" speed in RPM
 #define CEILINGSPEED_AMBLE                  270 // 261 RPM = 10 km/hr

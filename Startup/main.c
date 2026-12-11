@@ -159,7 +159,7 @@ int main()
   NPITask_createTask(ICALL_SERVICE_CLASS_BLE);
 #endif // PTM_MODE
 
-  /* SP_TASK_PRIORITY - Priority 1 */
+  /* SP_TASK_PRIORITY - Priority 5 */
   SimplePeripheral_createTask();
 
   /* Power On Timer: Priority 2 */

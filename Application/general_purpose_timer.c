@@ -10,7 +10,7 @@
  *                            -  led Display
  *                            -  buzzer
  *                            -  lights
- *
+ *                            -  motor controller
  **************************************************************/
 
 #include "UDHAL/UDHAL.h"
@@ -271,7 +271,7 @@ static void GeneralPurposeTimer_taskFxn(UArg a0, UArg a1)
               {
                   /*Checks UART stability*/
                   motor_control_uartFaultCheck();
-                  /*Checks motor controller faults*/
+                  /*Motor Control Protocol - Checks motor controller faults*/
                   STM32MCP_controlEscooterBehavior(ESCOOTER_ERROR_REPORT);
               }
           }
@@ -303,7 +303,7 @@ static void GeneralPurposeTimer_taskFxn(UArg a0, UArg a1)
                   led_display_deinit();       /* turns off led display */
 
                   STM32MCP_clearMsg();
-                  STM32MCP_toggleCommunication();
+                  STM32MCP_toggleCommunication();   // toggle communication will change active to close communication + stop timer.
                   STM32MCP_controlEscooterBehavior(ESCOOTER_TAIL_LIGHT_OFF);
                   STM32MCP_controlEscooterBehavior(ESCOOTER_POWER_OFF);
                   STM32MCP_clearMsg();

@@ -41,7 +41,8 @@ uint8_t ledPower_old;
 uint8_t ledBrightness;
 uint8_t ledBrightness_old;
 uint8_t led_error_priority;
-uint8_t led_error_code_old;
+//uint8_t led_error_code_old; // 2026/12/07 replaced all led_error_code_old with led_error_priority_old
+uint8_t led_error_priority_old;
 uint8_t battery_bar1_status;
 uint8_t BLE_flash_status;
 uint8_t led_controlLaw;
@@ -1178,10 +1179,10 @@ IS31FL3236A_Function functionTable[FUNCTION_COUNT] = {
     IS31FL3236A_Digit_2_Number_8,
     IS31FL3236A_Digit_2_Number_9,
     IS31FL3236A_Digit_1_Number_A,       //55
-    IS31FL3236A_Digit_2_Number_A,
-    IS31FL3236A_Digit_1_Number_C,
-    IS31FL3236A_Digit_2_Number_C,
-    IS31FL3236A_Digit_1_Number_E,
+    IS31FL3236A_Digit_2_Number_A,       //56
+    IS31FL3236A_Digit_1_Number_C,       //57
+    IS31FL3236A_Digit_2_Number_C,       //58
+    IS31FL3236A_Digit_1_Number_E,       //59
     IS31FL3236A_Digit_2_Number_E,       //60
     IS31FL3236A_Digit_1_Number_F,
     IS31FL3236A_Digit_2_Number_F,
@@ -1350,7 +1351,7 @@ void led_display_init()
     led_controlLaw_old = 0xFF;
     ledPower_old = 0xFF;
     ledBrightness = PWM_CUSTOM;
-    led_error_code_old = 0xFF;
+    led_error_priority_old = 0xFF;
     led_error_priority = SYSTEM_NORMAL_PRIORITY;  // 0 is the most critical error priority - 254 is the least critical error priority - 255 is when everything is normal.
     ledBatteryStatus_old = 0xFF;
     battery_bar1_status = 1;
@@ -1453,8 +1454,8 @@ uint8_t ledSpeed_maxCount = 12;
 uint8_t led_LC_on = 0;
 void led_display_changeDashSpeed()
 {
-    if (led_error_code_old >= BRAKE_ERROR_PRIORITY) {
-        if ((led_error_code_old > BRAKE_ERROR_PRIORITY) || (!brake_error_on)) {// added to alternate between speed and Brake error code
+    if (led_error_priority_old >= BRAKE_ERROR_PRIORITY) {
+        if ((led_error_priority_old > BRAKE_ERROR_PRIORITY) || (!brake_error_on)) {// added to alternate between speed and Brake error code
             if (!speedmodeIsLocked){
                 if(ledSpeed_old != ledSpeed || ledBrightness != ledBrightness_old || led_LC_on) {
                     int dashspeed_ones;
@@ -1478,13 +1479,13 @@ void led_display_changeDashSpeed()
                 led_LC_on = 1;
             }
         }
-        else if ((led_error_code_old == BRAKE_ERROR_PRIORITY) && (brake_error_on)) {// added to alternate between speed and Brake error code
+        else if ((led_error_priority_old == BRAKE_ERROR_PRIORITY) && (brake_error_on)) {// added to alternate between speed and Brake error code
             functionTable[35](I_OUT,ledBrightness);//0
             functionTable[60](I_OUT,ledBrightness);//E
         }
 
         // controls the timing when the led displays the speed or the error code when minor error is present
-        if ((led_error_code_old >= BRAKE_ERROR_PRIORITY) && (led_error_code_old < BATTERY_CRITICALLY_LOW_PRIORITY)) {
+        if ((led_error_priority_old >= BRAKE_ERROR_PRIORITY) && (led_error_priority_old < BATTERY_CRITICALLY_LOW_PRIORITY)) {
             ledSpeed_counter++;  // added to alternate between speed and Brake error code
             if (ledSpeed_counter >= ledSpeed_maxCount) { // added to alternate between speed and Brake error code
                 ledSpeed_counter = 0;
@@ -1772,7 +1773,7 @@ uint8_t led_display_ErrorPriority(uint8_t error_priority)
             led_error_priority = error_priority;
         }
     }
-    else if(error_priority < led_error_code_old){
+    else if(error_priority < led_error_priority_old){
         led_error_priority = error_priority;
     }
 
@@ -1783,14 +1784,14 @@ uint8_t led_display_ErrorPriority(uint8_t error_priority)
  * @fn      led_display_ErrorDisplay
  *
  * @brief   call this function to display error codes on Digit 1 and Digit 2 of LED display and warning icon of LED display
- *
+ *          The highest priority / most critical error is displayed on dashboard
  * @param   None
  *
  * @return  None
  *********************************************************************/
 uint8_t led_display_ErrorDisplay()
 {
-    if(ledBrightness != ledBrightness_old || led_error_priority != led_error_code_old){
+    if(ledBrightness != ledBrightness_old || led_error_priority != led_error_priority_old){
         /******************* Led display 2 digit error code **********************/
         if((led_error_priority == UART_OPEN_NULL) || (led_error_priority == ADC1_OPEN_NULL)||
                 (led_error_priority == ADC2_OPEN_NULL) || (led_error_priority == PWM1_OPEN_NULL) ||
@@ -1834,6 +1835,11 @@ uint8_t led_display_ErrorDisplay()
             functionTable[38](I_OUT,ledBrightness);//3
             functionTable[56](I_OUT,ledBrightness);//A
         }
+        else if(led_error_priority == SPEED_FB_ERROR_PRIORITY) // Motor Hall Sensor error code = 3A
+        {
+            functionTable[38](I_OUT,ledBrightness);//3
+            functionTable[60](I_OUT,ledBrightness);//E
+        }
         else if(led_error_priority == MOTOR_TEMP_ERROR_PRIORITY)// Motor over-temperature error code = 3C
         {
             functionTable[38](I_OUT,ledBrightness);//3
@@ -1849,16 +1855,7 @@ uint8_t led_display_ErrorDisplay()
             functionTable[35](I_OUT,ledBrightness);//0
             functionTable[58](I_OUT,ledBrightness);//C
         }
-//        else if(led_error_priority == BRAKE_ERROR_PRIORITY)     // Brake throttle error code = 0E
-//        {
-//            functionTable[35](I_OUT,ledBrightness);//0
-//            functionTable[60](I_OUT,ledBrightness);//E
-//        }
-//        else if(led_error_priority == SOFTWARE_ERROR_PRIORITY)  // software error code = 4A
-//        {
-//            functionTable[39](I_OUT,ledBrightness);//4
-//            functionTable[56](I_OUT,ledBrightness);//A
-//        }
+        // Brake error dashboard display handling is done in led_display_changeDashSpeed() - Alternating display between speed and 0E
 
         /*********** led display warning light icon ******************/
         if (led_error_priority < BATTERY_CRITICALLY_LOW_PRIORITY) // if led_error_priority is less than 0x20 (32), warning light on
@@ -1866,7 +1863,7 @@ uint8_t led_display_ErrorDisplay()
             functionTable[7](I_OUT,ledBrightness); // attention light
         }
 
-        led_error_code_old = led_error_priority;
+        led_error_priority_old = led_error_priority;
 
     }
     return (led_error_priority);

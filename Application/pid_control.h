@@ -33,12 +33,12 @@ extern "C"
 //PID CONSTANTS FOR POSITIVE ERROR
 #define PID_FPO         0.16//0.1
 #define PID_TCI         5//5
-#define PID_TCD_S       4.3//4.3
+#define PID_TCD_S       4.0//4.3
 #define PID_TCD_L       4.5//4.5
-#define PID_TCD_A       4.4//4
+#define PID_TCD_A       4.5//4
 
 //PID CONSTANTS FOR NEGATIVE ERROR
-#define PID_FNE         0.025//0.01
+#define PID_FNE         0.05//0.01
 #define PID_TFI         1
 #define PID_TFD         2
 
@@ -48,9 +48,9 @@ extern "C"
 #define CLAMPACC_A      -5
 
 // Increment factor enables the IQ increment size of each mode to be individually tuned
-#define IQ_INCREMENT_FACTOR_AMBLE                                 0.82//0.83
-#define IQ_INCREMENT_FACTOR_LEISURE                               0.90//0.9
-#define IQ_INCREMENT_FACTOR_SPORTS                                1.12//1.10
+#define IQ_INCREMENT_FACTOR_AMBLE                                 0.9//0.83
+#define IQ_INCREMENT_FACTOR_LEISURE                               1.0//0.93
+#define IQ_INCREMENT_FACTOR_SPORTS                                1.2//1.13
 
 /*********************************************************************
  * MACROS

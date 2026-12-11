@@ -98,7 +98,7 @@ void periodic_communication_MCUSampling()
     // ***** Simulation of dummy Motor Temp + 50
     ptr_pc_MCUDArray->motorTempOffset50_Celcius = 70;//30 * sin(PI_CONSTANT * xtt * 0.0075) + 70;   // +50 dummy data - temperature is shifted by 20 degrees for taking care of - negative temperature
 
-    ptr_pc_MCUDArray->phase_voltage_mV = 20000;
+    ptr_pc_MCUDArray->phase_voltage_mV = 10000;
 
     ptr_pc_MCUDArray->phase_current_mA = 4500;  //1500 * sin(PI_CONSTANT * xtt * 0.0075) + 5000;  //  dummy data - temperature is shifted by 20 degrees for taking care of - negative temperature
 
@@ -123,6 +123,14 @@ void periodic_communication_MCUSampling()
         /* behaviour ID ESCOOTER_MOTOR_DRIVE_TEMP = get Motor Driver Temperature */
         /*Check Motor Driver Temperature*/
         STM32MCP_controlEscooterBehavior(ESCOOTER_MOTOR_DRIVE_TEMP);
+
+        /* behaviour ID STM32MCP_PHASE_VOLTAGE_REG_ID = get phase voltage */
+        /*Checks phase Voltage in mV*/
+//        STM32MCP_controlEscooterBehavior(ESCOOTER_PHASE_VOLTAGE);
+
+        /* behaviour ID STM32MCP_PHASE_CURRENT_REG_ID = get phase current */
+        /*Checks phase current in mA*/
+//        STM32MCP_controlEscooterBehavior(ESCOOTER_PHASE_CURRENT);
 
     }
 #endif // MOTOR_CONNECT
@@ -166,7 +174,7 @@ void periodic_communication_MCUSamplingRPM()
     // execute motor_control_brakeStatusChg() and motor_control_setIQvalue() only UART is normal
     if (!(ptr_systemFatalError->UARTfailure))
     {
-        STM32MCP_getRegisterFrame(STM32MCP_MOTOR_1_ID, STM32MCP_SPEED_MEASURED_REG_ID);         // is speed in RPM
+        STM32MCP_getRegisterFrame(STM32MCP_MOTOR_1_ID, STM32MCP_SPEED_MEASURED_REG_ID);         // speed in RPM
     }
 #endif  // MOTOR_CONNECT
 

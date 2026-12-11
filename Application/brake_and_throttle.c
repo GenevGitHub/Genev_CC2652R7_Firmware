@@ -496,7 +496,7 @@ uint8_t brake_and_throttle_ADC_conversion(uint32_t gptCounter)
             case (BRAKE_AND_THROTTLE_DIRECTLAW):
             {
                 brake_and_throttle_directLawAlgorithm();
-#ifdef POWER_LIMITER_ON
+#ifdef POWER_LIMITER_ON // Power Limiter is important for preventing exceeding power limit and over-heating
                 brake_and_throttle_OutputPowerLimitAlgorithm();
 #endif //POWER_LIMITER_ON
                 break;
@@ -504,7 +504,7 @@ uint8_t brake_and_throttle_ADC_conversion(uint32_t gptCounter)
             case (BRAKE_AND_THROTTLE_NORMALLAW):
             {
                 brake_and_throttle_PID_speedControl();
-#ifdef POWER_LIMITER_ON
+#ifdef POWER_LIMITER_ON // Power Limiter is important for preventing exceeding power limit and over-heating
                 brake_and_throttle_OutputPowerLimitAlgorithm();
 #endif //POWER_LIMITER_ON
                 break;
@@ -917,35 +917,35 @@ static void brake_and_throttle_PID_speedControl(){
 // *********************************************************************/
 static void brake_and_throttle_OutputPowerLimitAlgorithm() {
     float angularSpeed = (RPM_temp * 2 * PI_CONSTANT / 60);
-    float PmaxOut;
     float IQ_factor;
+    float PmaxOut;
     uint8_t tempHighFlag = ptr_bat_ADArray->controllerTempHighFlag;
     /**********************  2. Output Power Limit Protection  **********************************************/
     switch (tempHighFlag){
     // Reduced max output power when controller temperature is high
-        case (0): {
-            PmaxOut = REG_MAXPOUT;  // temp <= 78
-            IQ_factor = 1;
+        case (0): {                         // temp <= 74
+            PmaxOut = REG_MAXPOUT;          // P max
+            IQ_factor = 1;                  // max IQ
             break;
         }
-        case (1): {
-            PmaxOut = REG_MAXPOUT * 0.9;    // temp > 78 & <= 84
-            IQ_factor = 0.90;
+        case (1): {                         // temp > 74 & <= 80
+            PmaxOut = REG_MAXPOUT * 0.9;    // reduce P max
+            IQ_factor = 0.90;                  // max IQ
             break;
         }
-        case (2): {
-            PmaxOut = REG_MAXPOUT * 0.8;    // temp > 84 & <= 90
-            IQ_factor = 0.80;
+        case (2): {                         // temp > 80 & <= 86
+            PmaxOut = REG_MAXPOUT * 0.8;    // reduce P max
+            IQ_factor = 0.80;               // reduce max IQ
             break;
         }
-        case (3): {
-            PmaxOut = REG_MAXPOUT * 0.68;    // temp > 90 & <= 96
-            IQ_factor = 0.70;
+        case (3): {                         // temp > 86 & <= 92
+            PmaxOut = REG_MAXPOUT * 0.7;    // reduce P max
+            IQ_factor = 0.70;               // reduce max IQ
             break;
         }
-        case (4): {
-            PmaxOut = REG_MAXPOUT * 0.55;    // temp > 96
-            IQ_factor = 0.60;
+        case (4): {                         // temp > 92
+            PmaxOut = REG_MAXPOUT * 0.6;    // reduce P max
+            IQ_factor = 0.60;               // reduce max IQ
             break;
         }
         default: {
@@ -968,7 +968,7 @@ static void brake_and_throttle_OutputPowerLimitAlgorithm() {
     }
 
     if (IQ_input > IQ_maxPout) {    // Clamp IQ to IQ_max
-        IQ_input = IQ_maxPout; // IQ_maxPout;
+        IQ_input = IQ_maxPout;      // IQ_maxPout;
     }
     PID_params.pid_total = IQ_input;                        // update pid_total
     PID_params.pid_total0 = PID_params.pid_total;           // update pid_total0
@@ -1022,10 +1022,8 @@ static void throttleErrorHandler()
  *********************************************************************/
 extern void brake_and_throttle_getSpeedModeParams()
 {
-    switch(speedMode)
-    {
-    case BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE:                   // Amble mode
-        {
+    switch(speedMode) {
+    case BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE: {                  // Amble mode
             if (ControlLaw == BRAKE_AND_THROTTLE_DIRECTLAW) {
                 reductionRatio = BRAKE_AND_THROTTLE_DIRECT_MODE_REDUCTION_RATIO_AMBLE;
                 speedModeRPMmax = CEILINGSPEED_SPORTS;
@@ -1042,8 +1040,7 @@ extern void brake_and_throttle_getSpeedModeParams()
             rampRate = BRAKE_AND_THROTTLE_RAMPRATE_AMBLE;
             break;
         }
-    case BRAKE_AND_THROTTLE_SPEED_MODE_LEISURE:                 // Leisure mode
-        {
+    case BRAKE_AND_THROTTLE_SPEED_MODE_LEISURE: {                // Leisure mode
             if (ControlLaw == BRAKE_AND_THROTTLE_DIRECTLAW) {
                 reductionRatio = BRAKE_AND_THROTTLE_DIRECT_MODE_REDUCTION_RATIO_LEISURE;
                 speedModeRPMmax = CEILINGSPEED_SPORTS;
@@ -1060,8 +1057,7 @@ extern void brake_and_throttle_getSpeedModeParams()
             rampRate = BRAKE_AND_THROTTLE_RAMPRATE_LEISURE;
             break;
         }
-    case BRAKE_AND_THROTTLE_SPEED_MODE_SPORTS:                  // Sports mode
-        {
+    case BRAKE_AND_THROTTLE_SPEED_MODE_SPORTS:  {                 // Sports mode
             if (ControlLaw == BRAKE_AND_THROTTLE_DIRECTLAW) {
                 reductionRatio = BRAKE_AND_THROTTLE_DIRECT_MODE_REDUCTION_RATIO_SPORTS;
                 speedModeRPMmax = CEILINGSPEED_SPORTS;
@@ -1134,8 +1130,7 @@ extern void bat_dashboard_speedmode_service()
  */
 uint8_t brake_and_throttle_toggleSpeedMode()
 {
-    if (!brake_errorStatus) // no brake error
-    {
+    if (!brake_errorStatus) { // no brake error
         if (throttleADCsample <= 1.4 * THROTTLE_ADC_CALIBRATE_L) {   // Fully release throttle to change speed mode,  no change when throttle is applied - will by-pass if throttle is not zero
             if(speedMode == BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE) { // if Amble mode -> change to Leisure mode
                 speedMode = BRAKE_AND_THROTTLE_SPEED_MODE_LEISURE;
@@ -1194,8 +1189,7 @@ uint8_t brake_and_throttle_toggleSpeedMode()
             }
         }
     }
-    else    // brake error
-    {
+    else {   // brake error
         if(speedMode != BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE) {       // This condition prevents unnecessary repetitive changes that does nothing
             speedMode = BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE;
             if (ControlLaw == BRAKE_AND_THROTTLE_DIRECTLAW) {

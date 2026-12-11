@@ -66,7 +66,7 @@ typedef struct userData{
 }UD_t;
 
 // This set of data is temporary on the dashboard - this set of data is sent to the APP for displaying when connected with BLE
-typedef struct appData{                                 // is appData needed here??
+typedef struct appData{
         uint32_t    ADCounter;                             // length = 4 . to Cloud - require device parameters
         uint32_t    accumPowerConsumption_mWh;             // length = 4 . to Cloud, App display input - require device parameters
         uint32_t    accumMileage_dm;                       // length = 4 . to Cloud, App display input - require device parameters

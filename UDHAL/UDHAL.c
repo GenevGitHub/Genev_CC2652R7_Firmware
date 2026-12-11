@@ -30,8 +30,6 @@ uint8_t UDHAL_init()
 {
 //    uint32_t bootSource = 0xFF;
 //    bootSource = SysCtrlResetSourceGet();
-
-
     uint8_t UDHAL_ADC_throttleOpenStatus;
     uint8_t UDHAL_ADC_brakeOpenStatus;
     uint8_t UDHAL_I2COpenStatus;
@@ -50,7 +48,7 @@ uint8_t UDHAL_init()
         UDHAL_sysFatalError.UARTfailure = UDHAL_SUCCESS;
     }
     else
-    {
+    {// if UART open failed, indicate UART failure
         UDHAL_sysFatalError.UARTfailure = UDHAL_FAILURE;
 
     }
@@ -63,19 +61,19 @@ uint8_t UDHAL_init()
         UDHAL_sysFatalError.ADCfailure = UDHAL_SUCCESS;
     }
     else
-    {
+    {// if ADC failed to open, indicate ADC failure
         UDHAL_sysFatalError.ADCfailure = UDHAL_FAILURE;
     }
 
     /* Create I2C for usage */
     UDHAL_I2C_init();
     UDHAL_I2COpenStatus = UDHAL_I2C_paramInit();
-    if (UDHAL_I2COpenStatus)
+    if (UDHAL_I2COpenStatus)// UDHAL_I2COpenStatus != 0
     {
         UDHAL_sysFatalError.I2Cfailure = UDHAL_SUCCESS;  //
     }
     else
-    {
+    {// if I2C failed to open, indicate I2C failure
         UDHAL_sysFatalError.I2Cfailure = UDHAL_FAILURE;
     }
 
@@ -87,7 +85,7 @@ uint8_t UDHAL_init()
         UDHAL_sysFatalError.PWMfailure = UDHAL_SUCCESS;
     }
     else
-    {
+    {// if PWM failed to open, indicate PWM failure
         UDHAL_sysFatalError.PWMfailure = UDHAL_FAILURE;
     }
 

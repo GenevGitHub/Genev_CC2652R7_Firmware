@@ -43,22 +43,22 @@ MCUD_t MCUDArray = {BATTERY_MAX_VOLTAGE,
                     70, // controller temp. 50 + 20 deg.C
                     70, // motor temp
                     0   // count
-                    };
+                   };
 
 /** STM32MCDArray contains data for commanding / controlling the MCU and hence Motor **/
 // initial declared  values for:
 // {allowable_rpm, speed_mode_IQmax, IQ_value, ramp_rate,
 //  brake_percent, error_msg, brake_status, light_status, speed_mode}
-STM32MCPD_t STM32MCDArray = {CEILINGSPEED_AMBLE,
-                             14000,
-                             0,
+STM32MCPD_t STM32MCDArray = {CEILINGSPEED_AMBLE,                    // Ceiling powered speed
+                             14000,                                 // max IO
+                             0,                                     // IQ
                              BRAKE_AND_THROTTLE_RAMPRATE_AMBLE,
-                             0,
-                             0,
-                             0,
+                             0,                                     // brake percentage
+                             0,                                     // error_msg
+                             0,                                     // brake status
                              LIGHT_STATUS_OFF,
                              BRAKE_AND_THROTTLE_SPEED_MODE_AMBLE
-                             };
+                            };
 
 /**********************************************************************
  *  Local functions
@@ -128,164 +128,193 @@ uint16_t payloadVoltage;
 static void motorcontrol_processGetRegisterFrameMsg(uint8_t *txPayload, uint8_t txPayloadLength, uint8_t *rxPayload, uint8_t rxPayloadLength)
 {
     uint8_t regID = txPayload[0];
-    switch(regID)
-    {
-    case STM32MCP_BUS_VOLTAGE_REG_ID:
-        {
-            //payloadVoltage = *((uint16_t*) rxPayload);// rxPayload in V.  voltage must be in mV -> please correct
-            // **** store voltage_mV in MCUArray.bat_voltage_mV
-            //MCUDArray.bat_voltage_mV = payloadVoltage;
-            //voltage_ack++;
-            break;
-        }
-    case STM32MCP_SPEED_MEASURED_REG_ID:    // RPM
-        {
-            uint16_t mc_rpm;   // but payload length is 0x05
-            int32_t rawRPM = *((int32_t*) rxPayload);
-            if(rawRPM >= 0)
+    switch(regID) {
+        case STM32MCP_BUS_VOLTAGE_REG_ID:
             {
-                mc_rpm = (uint16_t) (rawRPM & 0xFFFF);
-                rpmStatus = 1;  // when mc_rpm is >= 0
+                //payloadVoltage = *((uint16_t*) rxPayload);// rxPayload in V.  voltage must be in mV -> please correct
+                // **** store voltage_mV in MCUArray.bat_voltage_mV
+                //MCUDArray.bat_voltage_mV = payloadVoltage;
+                //voltage_ack++;
+                break;
             }
-            else  // **** if rawRPM is negative, e.g. pushing the E-scooter in reverse, No power shall be delivered to motor.
+        case STM32MCP_SPEED_MEASURED_REG_ID:    // RPM
             {
-                mc_rpm = (uint16_t) (-rawRPM & 0xFFFF);
-                rpmStatus = 0;  // when mc_rpm < 0
+                uint16_t mc_rpm;   // but payload length is 0x05
+                int32_t rawRPM = *((int32_t*) rxPayload);
+                if(rawRPM >= 0)
+                {
+                    mc_rpm = (uint16_t) (rawRPM & 0xFFFF);
+                    rpmStatus = 1;  // when mc_rpm is >= 0
+                }
+                else  // **** if rawRPM is negative, e.g. pushing the E-scooter in reverse, No power shall be delivered to motor.
+                {
+                    mc_rpm = (uint16_t) (-rawRPM & 0xFFFF);
+                    rpmStatus = 0;  // when mc_rpm < 0
+                }
+                // **** store mc_rpm in MCUArray.speed_rpm
+                MCUDArray.speed_rpm = mc_rpm;
+                MCUDArray.rpm_status = rpmStatus;
+                speed_ack++;
+                break;
             }
-            // **** store mc_rpm in MCUArray.speed_rpm
-            MCUDArray.speed_rpm = mc_rpm;
-            MCUDArray.rpm_status = rpmStatus;
-            speed_ack++;
-            break;
-        }
-    case STM32MCP_CONTROLLER_ERRORCODE_REG_ID:
-        {
-            controller_error_code = (*((uint8_t*) rxPayload) & 0xFF);     //
-            //
-            break;
-        }
-    case STM32MCP_CONTROLLER_PHASEVOLTAGE_REG_ID:
-        {
-            break;
-        }
-    case STM32MCP_CONTROLLER_PHASECURRENT_REG_ID:
-        {
-            break;
-        }
-    default:
-            break;
+        case STM32MCP_CONTROLLER_ERRORCODE_REG_ID:
+            {
+                controller_error_code = (*((uint8_t*) rxPayload) & 0xFF);     //
+                //
+                break;
+            }
+        case STM32MCP_CONTROLLER_PHASEVOLTAGE_REG_ID:
+            {
+                break;
+            }
+        case STM32MCP_CONTROLLER_PHASECURRENT_REG_ID:
+            {
+                break;
+            }
+        default:
+                break;
     }
-
 }
 
 /*********************************************************************
  * @fn      motorcontrol_processGetMotorErrorFrameMsg
  *
- * @brief   Shows all the errors on LED Display
+ * @brief   Process error codes returned from motor controller and shows the error on LED Display
  *
  * @param
  *
  * @return  None.
  */
-uint8_t why_fail = 0xFF;
-//uint16_t battCurrentmA;
-//uint16_t battVoltagemV;
-
+uint8_t why_fail = SYS_NORMAL_CODE; // for debugging purposes only
 static void motorcontrol_processGetBehaviorFrameMsg(uint8_t *txPayload, uint8_t txPayloadLength, uint8_t *rxPayload, uint8_t rxPayloadLength)
 {
     uint8_t regID = txPayload[0];
-    if(regID == ESCOOTER_ERROR_REPORT)
-    {
-        uint8_t fault = rxPayload[0];
-        switch(fault)
+    switch(regID) {
+        case(ESCOOTER_ERROR_REPORT):
         {
-           case SYS_NORMAL_CODE:
-              break;
+            uint8_t fault = rxPayload[0];
+            switch(fault) {
+               case SYS_NORMAL_CODE:
+                   why_fail = SYS_NORMAL_CODE;
+                   break;
 
-           case HALL_SENSOR_ERROR_CODE:
-               why_fail = HALL_SENSOR_ERROR_CODE;
-               led_display_ErrorPriority(HALL_SENSOR_ERROR_PRIORITY);
-               setErrorPriority(HALL_SENSOR_ERROR_PRIORITY, HALL_SENSOR_ERROR_CODE);
-               break;
+               case HALL_SENSOR_ERROR_CODE:
+                   why_fail = HALL_SENSOR_ERROR_CODE;
+                   led_display_ErrorPriority(HALL_SENSOR_ERROR_PRIORITY);
+                   setErrorPriority(HALL_SENSOR_ERROR_PRIORITY, HALL_SENSOR_ERROR_CODE);
+                   break;
 
-           case PHASE_I_ERROR_CODE:
-               why_fail = PHASE_I_ERROR_CODE;
-               led_display_ErrorPriority(PHASE_I_ERROR_PRIORITY);
-               setErrorPriority(PHASE_I_ERROR_PRIORITY, PHASE_I_ERROR_CODE);
-               break;
+               case PHASE_I_ERROR_CODE:
+                   why_fail = PHASE_I_ERROR_CODE;
+                   led_display_ErrorPriority(PHASE_I_ERROR_PRIORITY);
+                   setErrorPriority(PHASE_I_ERROR_PRIORITY, PHASE_I_ERROR_CODE);
+                   break;
 
-           case MOSFET_ERROR_CODE:
-               why_fail = MOSFET_ERROR_CODE;
-               led_display_ErrorPriority(MOSFET_ERROR_PRIORITY);
-               setErrorPriority(MOSFET_ERROR_PRIORITY, MOSFET_ERROR_CODE);
-               break;
+               case MOSFET_ERROR_CODE:
+                   why_fail = MOSFET_ERROR_CODE;
+                   led_display_ErrorPriority(MOSFET_ERROR_PRIORITY);
+                   setErrorPriority(MOSFET_ERROR_PRIORITY, MOSFET_ERROR_CODE);
+                   break;
 
-           case GATE_DRIVER_ERROR_CODE:
-               why_fail = GATE_DRIVER_ERROR_CODE;
-               led_display_ErrorPriority(GATE_DRIVER_ERROR_PRIORITY);
-               setErrorPriority(GATE_DRIVER_ERROR_PRIORITY, GATE_DRIVER_ERROR_CODE);
-               break;
+               case GATE_DRIVER_ERROR_CODE:
+                   why_fail = GATE_DRIVER_ERROR_CODE;
+                   led_display_ErrorPriority(GATE_DRIVER_ERROR_PRIORITY);
+                   setErrorPriority(GATE_DRIVER_ERROR_PRIORITY, GATE_DRIVER_ERROR_CODE);
+                   break;
 
-           case BMS_COMM_ERROR_CODE:
-               why_fail = BMS_COMM_ERROR_CODE;
-               led_display_ErrorPriority(BMS_COMM_ERROR_PRIORITY);
-               setErrorPriority(BMS_COMM_ERROR_PRIORITY, BMS_COMM_ERROR_CODE);
-               break;
+               case BMS_COMM_ERROR_CODE:
+                   why_fail = BMS_COMM_ERROR_CODE;
+                   led_display_ErrorPriority(BMS_COMM_ERROR_PRIORITY);
+                   setErrorPriority(BMS_COMM_ERROR_PRIORITY, BMS_COMM_ERROR_CODE);
+                   break;
 
-           case MOTOR_TEMP_ERROR_CODE:
-               why_fail = MOTOR_TEMP_ERROR_CODE;
-               led_display_ErrorPriority(MOTOR_TEMP_ERROR_PRIORITY);
-               setErrorPriority(MOTOR_TEMP_ERROR_PRIORITY, MOTOR_TEMP_ERROR_CODE);
-               break;
+               case MOTOR_TEMP_ERROR_CODE:
+                   why_fail = MOTOR_TEMP_ERROR_CODE;
+                   led_display_ErrorPriority(MOTOR_TEMP_ERROR_PRIORITY);
+                   setErrorPriority(MOTOR_TEMP_ERROR_PRIORITY, MOTOR_TEMP_ERROR_CODE);
+                   break;
 
-           case BATTERY_TEMP_ERROR_CODE:
-               why_fail = BATTERY_TEMP_ERROR_CODE;
-               led_display_ErrorPriority(BATTERY_TEMP_ERROR_PRIORITY);
-               setErrorPriority(BATTERY_TEMP_ERROR_PRIORITY, BATTERY_TEMP_ERROR_CODE);
-               break;
+               case BATTERY_TEMP_ERROR_CODE:
+                   why_fail = BATTERY_TEMP_ERROR_CODE;
+                   led_display_ErrorPriority(BATTERY_TEMP_ERROR_PRIORITY);
+                   setErrorPriority(BATTERY_TEMP_ERROR_PRIORITY, BATTERY_TEMP_ERROR_CODE);
+                   break;
+
+               case MOTOR_SPEED_FB_ERROR_CODE:
+                   why_fail = MOTOR_SPEED_FB_ERROR_CODE;
+                   led_display_ErrorPriority(SPEED_FB_ERROR_PRIORITY);
+                   setErrorPriority(SPEED_FB_ERROR_PRIORITY, MOTOR_SPEED_FB_ERROR_CODE);
+                   break;
+               default:
+                 break;
+            }
+            break;
         }
-    }
-    else if (regID == ESCOOTER_CURRENT_CHECKING)
-    {
-        uint16_t battCurrentmA;
-        int32_t rawCurrentmA = *((int32_t*) rxPayload);
-        battCurrentmA = (uint16_t)rawCurrentmA;
-        MCUDArray.bat_current_mA = battCurrentmA;
-    }
-    else if(regID == ESCOOTER_MOTOR_TEMP)
-    {
-        int motorTemperature_Celcius = (*((int*) rxPayload) & 0xFF);     // temperature can be a negative value, unless it is offset by a value
-        /*****  store motorTempOffset50_Celcius in MCUArray.motorTempOffset50_Celcius   */
-        if (motorTemperature_Celcius + TEMPERATUREOFFSET < 0){          // floor of uint8_t
-            MCUDArray.motorTempOffset50_Celcius = 0;
+        case(ESCOOTER_CURRENT_CHECKING):
+        {
+            uint16_t battCurrentmA;
+            int32_t rawCurrentmA = *((int32_t*) rxPayload);
+            battCurrentmA = (uint16_t)rawCurrentmA;
+            MCUDArray.bat_current_mA = battCurrentmA;
+            break;
         }
-        else if (motorTemperature_Celcius + TEMPERATUREOFFSET > 255){   // ceiling of uint8_t
-            MCUDArray.motorTempOffset50_Celcius = 255;
+        case(ESCOOTER_MOTOR_TEMP):
+        {
+            int motorTemperature_Celcius = (*((int*) rxPayload) & 0xFF);     // temperature can be a negative value, unless it is offset by a value
+            /*****  store motorTempOffset50_Celcius in MCUArray.motorTempOffset50_Celcius   */
+            if (motorTemperature_Celcius + TEMPERATUREOFFSET < 0){          // floor of uint8_t
+                MCUDArray.motorTempOffset50_Celcius = 0;
+            }
+            else if (motorTemperature_Celcius + TEMPERATUREOFFSET > 255){   // ceiling of uint8_t
+                MCUDArray.motorTempOffset50_Celcius = 255;
+            }
+            else {
+                MCUDArray.motorTempOffset50_Celcius = (uint8_t) (motorTemperature_Celcius + TEMPERATUREOFFSET);    // +50
+            }
+            break;
         }
-        else {
-            MCUDArray.motorTempOffset50_Celcius = (uint8_t) (motorTemperature_Celcius + TEMPERATUREOFFSET);    // +50
+        case(ESCOOTER_MOTOR_DRIVE_TEMP):
+        {
+            int motorDriverTemperature_Celsius = (*((int*) rxPayload) & 0xFF);     // temperature can be a negative value, unless it is offset by a value
+            if(motorDriverTemperature_Celsius + TEMPERATUREOFFSET < 0 ){    // floor of uint8_t
+                MCUDArray.heatSinkTempOffset50_Celcius = 0;
+            }
+            else if(motorDriverTemperature_Celsius + TEMPERATUREOFFSET > 255){ // ceiling of uint8_t
+                MCUDArray.heatSinkTempOffset50_Celcius = 255;
+            }
+            else{
+                MCUDArray.heatSinkTempOffset50_Celcius = (uint8_t) (motorDriverTemperature_Celsius + TEMPERATUREOFFSET);    // +50
+            }
+            break;
         }
-    }
-    else if(regID == ESCOOTER_MOTOR_DRIVE_TEMP)
-    {
-        int motorDriverTemperature_Celsius = (*((int*) rxPayload) & 0xFF);     // temperature can be a negative value, unless it is offset by a value
-        if(motorDriverTemperature_Celsius + TEMPERATUREOFFSET < 0 ){    // floor of uint8_t
-            MCUDArray.heatSinkTempOffset50_Celcius = 0;
+        case(ESCOOTER_VOLTAGE_CHECKING):
+        {
+            uint16_t battVoltagemV;
+            int32_t rawVoltage_mV = *((int32_t*) rxPayload); // rxPayload in mV.  voltage must be in mV -> please correct
+            battVoltagemV = (uint16_t)rawVoltage_mV;
+            // **** store battVoltagemV in MCUArray.bat_voltage_mV
+            MCUDArray.bat_voltage_mV = battVoltagemV;
+            break;
         }
-        else if(motorDriverTemperature_Celsius + TEMPERATUREOFFSET > 255){ // ceiling of uint8_t
-            MCUDArray.heatSinkTempOffset50_Celcius = 255;
+        case(ESCOOTER_PHASE_VOLTAGE):
+        {
+            uint16_t phaseVoltagemV;
+            int32_t rawVoltage_mV = *((int32_t*) rxPayload); // rxPayload in mV.  voltage must be in mV -> please correct
+            phaseVoltagemV = (uint16_t)rawVoltage_mV;
+            // **** store phaseVoltagemV in MCUArray.phase_voltage_mV
+            MCUDArray.phase_voltage_mV = phaseVoltagemV;
+            break;
         }
-        else{
-            MCUDArray.heatSinkTempOffset50_Celcius = (uint8_t) (motorDriverTemperature_Celsius + TEMPERATUREOFFSET);    // +50
+        case(ESCOOTER_PHASE_CURRENT):
+        {
+            uint16_t phaseCurrentmA;
+            int32_t rawCurrent_mA = *((int32_t*) rxPayload); // rxPayload in mA.  Current must be in mA -> please correct
+            phaseCurrentmA = (uint16_t)rawCurrent_mA;
+            // **** store phaseCurrentmA in MCUArray.phase_current_mA
+            MCUDArray.phase_current_mA = phaseCurrentmA;
         }
-    }
-    else if(regID == ESCOOTER_VOLTAGE_CHECKING)
-    {
-        uint16_t battVoltagemV;
-        int32_t rawVoltage_mV = *((int32_t*) rxPayload); // rxPayload in V.  voltage must be in mV -> please correct
-        battVoltagemV = (uint16_t)rawVoltage_mV;
-        // **** store battVoltagemV in MCUArray.bat_voltage_mV
-        MCUDArray.bat_voltage_mV = battVoltagemV;
+        default:
+          break;
     }
 }
 
@@ -313,49 +342,48 @@ static void motorcontrol_rxMsgCb(uint8_t *rxMsg, STM32MCP_txMsgNode_t *STM32MCP_
     uint8_t *txPayload = (uint8_t*)malloc(sizeof(uint8_t)*txPayloadLength);
     memcpy(txPayload, STM32MCP_txMsgNode->txMsg + 2, txPayloadLength);
 
-    switch(frameID)
-    {
-    case STM32MCP_SET_REGISTER_FRAME_ID:
-        break;
+    switch(frameID) {
+        case STM32MCP_SET_REGISTER_FRAME_ID:
+            break;
 
-    case STM32MCP_GET_REGISTER_FRAME_ID:
-        motorcontrol_processGetRegisterFrameMsg(txPayload, txPayloadLength, rxPayload, rxPayloadLength);
-        break;
+        case STM32MCP_GET_REGISTER_FRAME_ID:
+            motorcontrol_processGetRegisterFrameMsg(txPayload, txPayloadLength, rxPayload, rxPayloadLength);
+            break;
 
-    case STM32MCP_EXECUTE_COMMAND_FRAME_ID:
-        break;
+        case STM32MCP_EXECUTE_COMMAND_FRAME_ID:
+            break;
 
-    case STM32MCP_GET_BOARD_INFO_FRAME_ID:
-        break;
+        case STM32MCP_GET_BOARD_INFO_FRAME_ID:
+            break;
 
-    case STM32MCP_EXEC_RAMP_FRAME_ID:
-        break;
+        case STM32MCP_EXEC_RAMP_FRAME_ID:
+            break;
 
-    case STM32MCP_GET_REVUP_DATA_FRAME_ID:
-        break;
+        case STM32MCP_GET_REVUP_DATA_FRAME_ID:
+            break;
 
-    case STM32MCP_SET_REVUP_DATA_FRAME_ID:
-        break;
+        case STM32MCP_SET_REVUP_DATA_FRAME_ID:
+            break;
 
-    case STM32MCP_SET_CURRENT_REFERENCES_FRAME_ID:
-        break;
+        case STM32MCP_SET_CURRENT_REFERENCES_FRAME_ID:
+            break;
 
-    case DEFINE_ESCOOTER_BEHAVIOR_ID:
-        msg_rx++;
-        motorcontrol_processGetBehaviorFrameMsg(txPayload, txPayloadLength, rxPayload, rxPayloadLength);
-        break;
+        case DEFINE_ESCOOTER_BEHAVIOR_ID:
+            msg_rx++;
+            motorcontrol_processGetBehaviorFrameMsg(txPayload, txPayloadLength, rxPayload, rxPayloadLength);
+            break;
 
-//    case STM32MCP_SET_SYSTEM_CONTROL_CONFIG_FRAME_ID:
-//        break;
-    case STM32MCP_SET_DRIVE_MODE_CONFIG_FRAME_ID:
-        break;
+    //    case STM32MCP_SET_SYSTEM_CONTROL_CONFIG_FRAME_ID:
+    //        break;
 
-    case STM32MCP_SET_DYNAMIC_TORQUE_FRAME_ID:
-        break;
+        case STM32MCP_SET_DRIVE_MODE_CONFIG_FRAME_ID:
+            break;
 
-    default:
-        break;
+        case STM32MCP_SET_DYNAMIC_TORQUE_FRAME_ID:
+            break;
 
+        default:
+            break;
     }
     free(rxPayload);
     free(txPayload);
@@ -373,8 +401,7 @@ static void motorcontrol_rxMsgCb(uint8_t *rxMsg, STM32MCP_txMsgNode_t *STM32MCP_
 uint8_t uart_err = 0x00;
 static void motorcontrol_exMsgCb(uint8_t exceptionCode)
 {
-    switch(exceptionCode)
-        {
+    switch(exceptionCode) {
         case STM32MCP_QUEUE_OVERLOAD:
             break;
 
@@ -383,8 +410,7 @@ static void motorcontrol_exMsgCb(uint8_t exceptionCode)
 
         default:
             break;
-
-        }
+    }
 }
 
 /*********************************************************************
@@ -398,38 +424,36 @@ static void motorcontrol_exMsgCb(uint8_t exceptionCode)
  */
 static void motorcontrol_erMsgCb(uint8_t errorCode)
 {
-    switch(errorCode)
-    {
-    case STM32MCP_BAD_FRAME_ID:
-        break;
+    switch(errorCode) {
+        case STM32MCP_BAD_FRAME_ID:
+            break;
 
-    case STM32MCP_WRITE_ON_READ_ONLY:
-        break;
+        case STM32MCP_WRITE_ON_READ_ONLY:
+            break;
 
-    case STM32MCP_READ_NOT_ALLOWED:
-        break;
+        case STM32MCP_READ_NOT_ALLOWED:
+            break;
 
-    case STM32MCP_BAD_TARGET_DRIVE:
-        break;
+        case STM32MCP_BAD_TARGET_DRIVE:
+            break;
 
-    case STM32MCP_OUT_OF_RANGE:
-        break;
+        case STM32MCP_OUT_OF_RANGE:
+            break;
 
-    case STM32MCP_BAD_COMMAND_ID:
-        break;
+        case STM32MCP_BAD_COMMAND_ID:
+            break;
 
-    case STM32MCP_OVERRUN_ERROR:
-        break;
+        case STM32MCP_OVERRUN_ERROR:
+            break;
 
-    case STM32MCP_TIMEOUT_ERROR:
-        break;
+        case STM32MCP_TIMEOUT_ERROR:
+            break;
 
-    case STM32MCP_BAD_CRC:
-        break;
+        case STM32MCP_BAD_CRC:
+            break;
 
-    default:
-        break;
-
+        default:
+            break;
     }
 }
 

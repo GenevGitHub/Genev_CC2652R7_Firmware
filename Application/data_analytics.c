@@ -586,7 +586,11 @@ static uint8_t computeAvgHeatSinkTemperature()
             }
         }
 
-        if ((avgheatSinkTempOffset50_C > CONTROLLER_TEMP_HIGH_THRESHOLD) && (avgheatSinkTempOffset50_C <= CONTROLLER_TEMP_HIGH_THRESHOLD + 6)) {
+        if (avgheatSinkTempOffset50_C <= CONTROLLER_TEMP_HIGH_THRESHOLD) {
+            controllerTempHighFlag = 0;
+            ADArray.controllerTempHighFlag = controllerTempHighFlag;
+        }
+        else if ((avgheatSinkTempOffset50_C > CONTROLLER_TEMP_HIGH_THRESHOLD) && (avgheatSinkTempOffset50_C <= CONTROLLER_TEMP_HIGH_THRESHOLD + 6)) {
             controllerTempHighFlag = 1;     // Temp is greater than safe threshold -> to prevent overheating, take preventive measure
             ADArray.controllerTempHighFlag = controllerTempHighFlag;
             //if temp is high, reduce and limit Iq to a lower safer value;
@@ -599,14 +603,11 @@ static uint8_t computeAvgHeatSinkTemperature()
             controllerTempHighFlag = 3;     // Temp is greater than safe threshold -> to prevent overheating, take preventive measure
             ADArray.controllerTempHighFlag = controllerTempHighFlag;
         }
-        else if ((avgheatSinkTempOffset50_C > CONTROLLER_TEMP_HIGH_THRESHOLD + 18)) {
+        else {//(avgheatSinkTempOffset50_C > CONTROLLER_TEMP_HIGH_THRESHOLD + 18 ) {
             controllerTempHighFlag = 4;     // Temp is greater than safe threshold -> to prevent overheating, take preventive measure
             ADArray.controllerTempHighFlag = controllerTempHighFlag;
         }
-        else {
-            controllerTempHighFlag = 0;
-            ADArray.controllerTempHighFlag = controllerTempHighFlag;
-        }
+
     }
     return ((uint8_t)avgheatSinkTempOffset50_C); // output in degree celsius
 }
@@ -1192,7 +1193,7 @@ static void data_analytics_setCharVal()
 ******************************************************************************************************/
 extern void setErrorPriority(uint8_t errorPriority, uint8_t errorCode)
 {
-    if (controllerErrorCodePriority > errorPriority) {
+    if (controllerErrorCodePriority > errorPriority) {// if new errorPriority is smaller than old errorPriority, update new values
         controllerErrorCodePriority = errorPriority;
         ADArray.controllerErrorCode = errorCode;
     }

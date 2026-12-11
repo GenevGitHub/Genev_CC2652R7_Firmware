@@ -920,7 +920,7 @@ void STM32MCP_flowControlHandler(uint8_t receivedByte)
 /*********************************************************************
  * @fn      STM32MCP_retransmission
  *
- * @brief   It is used for retransmission when timer overflows
+ * @brief   It is used for retransmission when timer overflows.  It identifies Dashboard - MCU communication/connection success or failure
  *
  * @param   None
  *
@@ -942,7 +942,7 @@ void STM32MCP_retransmission()
 
             STM32MCP_closeCommunication(); //Disconnect UART Communication --> No Longer sends any data to the motor controller
 
-            led_display_ErrorPriority(DASH_COMM_ERROR_PRIORITY);
+            led_display_ErrorPriority(DASH_COMM_ERROR_PRIORITY);// UART successful but no feedback from motor controller = Dashboard communication error
         }
     }
 }

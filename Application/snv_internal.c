@@ -103,6 +103,8 @@ extern void snv_internal_resetSNVdata()
 
 // ************* Data for resetting snv internal memory or testing assigning data to array storage **************
 // **** NOTE:  osal_snv_read at every power on -> at first time initialization, the nvs should be zeros.
+// ZERO NVS case is for new production upload
+// DUMMY_NVS case is for debugging purposes
 
         /***** ZERO NVS CASE: case 00 *****/
 #ifdef ZERO_NVS    // ZERO_NVS defined in simple peripheral.h
@@ -114,7 +116,6 @@ extern void snv_internal_resetSNVdata()
 
         /***** TEST CASE: case 01 (SETSIZE = 2) *****/
 #ifdef DUMMY_NVS    // DUMMY_NVS defined in simple peripheral.h
-
         UDBuffer[0]  = 1439;      // ADDataCounter = number of integration completed (each integration contains N = data_analysis_points)
         UDBuffer[1]  = 47;        // UDCounter = number of UDTrigger.  UDCounter % UDARRAYSIZE must correspond to the location of the very last saved dataset
                                     // in this dummy data, 47 % UDARRAYSIZE (12) = 11.  Therefore, set 11 is the location of the previous saved dataset
@@ -150,7 +151,6 @@ extern void snv_internal_resetSNVdata()
         UDBuffer[29] = 0;        // dashboard unit {0 = kmph, 1 = mph}
         UDBuffer[30] = 2;        // light mode {0 = Off, 1 = On, 2 = Auto}
         UDBuffer[31] = 99;        // device uptime
-
 #endif  // DUMMY_NVS
 
 }

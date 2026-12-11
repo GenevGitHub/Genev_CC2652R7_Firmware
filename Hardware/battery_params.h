@@ -107,12 +107,12 @@ extern "C"
 #endif // BATTERY_S10P2
 
 /*  Key SoC Levels  */
-#define SOC_LEVEL45                     86              // 4-5 bars
-#define SOC_LEVEL_KVOLT_HIGH            80              // Kvolt high
-#define SOC_LEVEL34                     72              // 3-4 bars
+#define SOC_LEVEL45                     87              // 4-5 bars
+#define SOC_LEVEL_KVOLT_HIGH            72              // Kvolt high
+#define SOC_LEVEL34                     73              // 3-4 bars
 #define SOC_LEVEL23                     57              // 2-3 bars
-#define SOC_LEVEL12                     41              // 1-2 bars
-#define SOC_LEVEL01                     24              // 1 bar flashing = Battery critically low level
+#define SOC_LEVEL12                     37              // 1-2 bars
+#define SOC_LEVEL01                     22              // 1 bar flashing = Battery critically low level
 #define SOC_LEVEL_KVOLT_LOW             15               //
 
 #ifdef _cplusplus
