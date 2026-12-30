@@ -176,7 +176,7 @@ extern uint16_t brake_and_throttle_getBrakePercent();
 
 extern uint8_t brake_and_throttle_getControlLaw();
 extern void brake_and_throttle_setControlLaw(uint8_t control_law);
-extern void bat_powerOnRegister(bool *ptrpowerOn);
+extern void bat_powerOnRegister(bool *ptrpoweron);
 
 extern uint8_t* bat_shutDownReadyRegister();
 

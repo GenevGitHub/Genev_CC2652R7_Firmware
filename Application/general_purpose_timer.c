@@ -43,6 +43,7 @@ static uint8_t  *ptr_gpt_shutDownReady;
 
 // Power On Status Variable
 static bool     *ptr_gpt_POWER_ON;
+//uint8_t  *ptr_gpt_POWER_OFF_FLAG; //added by Chee 18/12/2026
 
 /* Local Functions declaration */
 static void GeneralPurposeTimer_init( void );
@@ -75,6 +76,11 @@ extern void gpt_powerOnRegister(bool *ptrpowerOn)
 {
     ptr_gpt_POWER_ON = ptrpowerOn;
 }
+//
+//extern void gpt_powerOffFlagRegister(uint8_t *ptr_powerOffFlag)     //added by Chee 18/12/2026
+//{
+//    ptr_gpt_POWER_OFF_FLAG = ptr_powerOffFlag;
+//}
 
 uint8_t *ptr_gpt_opcode;
 uint8_t *ptr_gpt_advertiseFlag;
@@ -308,7 +314,7 @@ static void GeneralPurposeTimer_taskFxn(UArg a0, UArg a1)
                   STM32MCP_controlEscooterBehavior(ESCOOTER_POWER_OFF);
                   STM32MCP_clearMsg();
 
-                  Task_sleep(300 * 1000 / Clock_tickPeriod);    // sleep for 300 milliseconds before break out
+                  Task_sleep(300 * 1000 / Clock_tickPeriod);    // sleep for a moment before break out
 
                   break;      // break out of GPT infinite FOR loop
               }

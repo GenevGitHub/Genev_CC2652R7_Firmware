@@ -21,6 +21,7 @@
 /*********************************************************************
  * LOCAL VARIABLES
  */
+bool *ptr_gpio_POWER_ON; //added by Chee 18/12/2026
 /*********************************************************************
  * LOCAL FUNCTIONS
  */
@@ -28,6 +29,10 @@
 /*********************************************************************
  * Marco
  */
+extern void gpio_powerOnRegister(bool *ptrpoweron) //added by Chee 18/12/2026
+{
+    ptr_gpio_POWER_ON = ptrpoweron;
+}
 /*********************************************************************
  * @fn      UDHAL_GPIO_init
  *
@@ -127,9 +132,10 @@ void UDHAL_GPIO_InterruptFxn(uint_least8_t index)
    {
    case CONFIG_GPIO_MPB:
    {
-       //uint_fast8_t
-       logicLevel = UDHAL_GPIO_read(CONFIG_GPIO_MPB);
-       mpb_processButtonEvt(logicLevel);
+       if(*ptr_gpio_POWER_ON) {  //added by Chee 18/12/2026
+           logicLevel = UDHAL_GPIO_read(CONFIG_GPIO_MPB);
+           mpb_processButtonEvt(logicLevel);
+       }          //added by Chee 18/12/2026
        break;
    }
 #ifdef veml6030

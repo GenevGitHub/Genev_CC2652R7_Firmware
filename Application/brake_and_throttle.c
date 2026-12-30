@@ -1375,7 +1375,7 @@ extern uint8_t bat_auxiliaryLightStatusRegister(uint8_t *ptrAuxiliaryLightStatus
  *
  * @return  None
  */
-extern void bat_powerOnRegister(bool *ptrpowerOn)
+extern void bat_powerOnRegister(bool *ptrpoweron)
 {
-    ptr_bat_POWER_ON = ptrpowerOn;
+    ptr_bat_POWER_ON = ptrpoweron;
 }

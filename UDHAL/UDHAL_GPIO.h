@@ -39,15 +39,12 @@ extern void UDHAL_GPIO_params_init();
 extern uint_fast8_t UDHAL_GPIO_read(uint_least8_t index);
 extern void UDHAL_GPIO_write(uint_least8_t index, uint8_t value);
 extern void UDHAL_GPIO_InterruptFxn(uint_least8_t index);  //GPIO interrupt callback, change it to meet your device requirement
-
+extern void gpio_powerOnRegister(bool *ptrpoweron);  //added by Chee 18/12/2026
 /*********************************************************************
 *********************************************************************/
 
 #ifdef __cplusplus
 }
 #endif
-
-
-
 
 #endif /* UDHAL_UDHAL_GPIO_H_ */

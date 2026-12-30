@@ -33,7 +33,7 @@
 #include "Application/led_display.h"
 
 #include "UDHAL/UDHAL_Timer3.h"
-
+#include "UDHAL/UDHAL_GPIO.h"  //added by Chee 18/12/2026
 /*********************************************************************
 * LOCAL VARIABLES
 */
@@ -48,7 +48,7 @@ static uint8_t      fallingEdgeCount = 0;   // make this static if not debugging
 
 static mpb_timerManager_t  *mpb_timerManager; //singleButton_timerManager
 
-uint8_t      mpb_buzzerStatus = 0;
+static uint8_t      mpb_buzzerStatus = 0;
 static uint8_t      *ptr_dashunit;
 static uint8_t      *ptr_dashboardErrorCodePriority;
 static uint8_t      *ptr_speedmodeLockStatus;
@@ -157,11 +157,11 @@ void mpb_init()
     pot_powerOnRegister(&POWER_ON);
     da_powerOnRegister(&POWER_ON);
     bat_powerOnRegister(&POWER_ON);
-    ptr_mpb_speedmodeIsLocked = led_display_speedmodeIsLockRegister();
+    gpio_powerOnRegister(&POWER_ON);  //added by Chee 18/12/2026
     buzzer_buzzerStatusRegister(&mpb_buzzerStatus);
+    ptr_mpb_speedmodeIsLocked = led_display_speedmodeIsLockRegister();
     ptr_dashunit = data_analytics_ptrUnitSelectDash();
     ptr_dashboardErrorCodePriority = bat_dashboardErrorCodePriorityRegister();
-
 }
 
 /*********************************************************************
@@ -169,56 +169,48 @@ void mpb_init()
  *
  * @brief   It is used to process the data when the button is pressed
  *
- * @param   logicLevel It takes the logic level of the GPIO to decide whether it is a falling edge or rising edge
- *
+ * @param   logicLevel It takes the logic level of the GPIO to decide whether it is a falling edge or rising edge*
  *
  * @return  none
  */
 void mpb_processButtonEvt(uint_fast8_t logicLevel)
 {
-    if(logicLevel == 0)
-    {
-        fallingEdgeCount++;
-        /* instruct buzzer to make a single short beep on every falling edge */
-        mpb_buzzerStatus = 1; // when buzzerStatus == 1, buzzer makes a single beep, 1 == short beep
-        buzzer_buttonHandler(mpb_buzzerStatus);
-    }
-
-    if(fallingEdgeCount == 0)    // Ignores the rising edge after a long press
-    {
-        risingEdgeCount = 0;
-        return;
-    }
-
-    if(logicLevel == 1)
-    {
-        risingEdgeCount++;
-        /* instruct buzzer to stop beep on every rising edge */
-        mpb_buzzerStatus = 0; //  button will always be released (end with a rising edge) after a press. Reset buzzer status to 0 on every release.
-        buzzer_buttonHandler(mpb_buzzerStatus);
-    }
-
-    switch(mpb_buttonState)
-    {
-    case MPB_WAITING_STATE:
-        {
-            mpb_buttonState = MPB_EXECUTING_STATE;
-            timerPeriod = MPB_TIMER_OV_TIME_LONG;
-            mpb_timerManager->timerSetPeriod(timerPeriod);
-            mpb_timerManager->timerStart();
-            break;
+        if(logicLevel == 0) {
+            fallingEdgeCount++;
+            /* instruct buzzer to make a single short beep on every falling edge */
+            mpb_buzzerStatus = 1; // when buzzerStatus == 1, buzzer makes a single beep, 1 == short beep
+            buzzer_buttonHandler(mpb_buzzerStatus);
         }
-    case MPB_EXECUTING_STATE:
-        {
-            timerPeriod = MPB_TIMER_OV_TIME_SHORT;
-            mpb_timerManager->timerStop();
-            mpb_timerManager->timerSetPeriod(timerPeriod);
-            mpb_timerManager->timerStart();
-            break;
+        if(fallingEdgeCount == 0) {    // Ignores the rising edge after a long press
+            risingEdgeCount = 0;
+            return;
         }
-    default:
-       break;
-    }
+        if(logicLevel == 1) {
+            risingEdgeCount++;
+            /* instruct buzzer to stop beep on every rising edge */
+            mpb_buzzerStatus = 0; //  button will always be released (end with a rising edge) after a press. Reset buzzer status to 0 on every release.
+            buzzer_buttonHandler(mpb_buzzerStatus);
+        }
+        switch(mpb_buttonState) {
+        case MPB_WAITING_STATE:
+            {
+                mpb_buttonState = MPB_EXECUTING_STATE;
+                timerPeriod = MPB_TIMER_OV_TIME_LONG;
+                mpb_timerManager->timerSetPeriod(timerPeriod);
+                mpb_timerManager->timerStart();
+                break;
+            }
+        case MPB_EXECUTING_STATE:
+            {
+                timerPeriod = MPB_TIMER_OV_TIME_SHORT;
+                mpb_timerManager->timerStop();
+                mpb_timerManager->timerSetPeriod(timerPeriod);
+                mpb_timerManager->timerStart();
+                break;
+            }
+        default:
+           break;
+        }
 }
 
 /*********************************************************************
@@ -234,50 +226,47 @@ uint8_t buttonEvent = 0x00;
 
 void mpb_processTimerOv()
 {
-    // TOGGLE POWER ON/OFF (1 long press)
-    if (risingEdgeCount == 0 && fallingEdgeCount == 1){
-        buttonEvent = MPB_SINGLE_LONG_PRESS_MSG;
-    }
-    // Change Light Mode (1 short press)
-    else if (risingEdgeCount == 1 && fallingEdgeCount == 1){
-        buttonEvent = MPB_SINGLE_SHORT_PRESS_MSG;                             //callback -> lightControl_change();
-    }
-    // TOGGLE BLE Advertising (1 short + 1 long presses)
-    else if (risingEdgeCount == 1 && fallingEdgeCount == 2){
-        buttonEvent = MPB_SINGLE_SHORT_LONG_PRESS_MSG;
-    }
-    // CHANGE SPEED MODE (2 short presses)
-    else if (risingEdgeCount == 2 && fallingEdgeCount == 2){
-        buttonEvent = MPB_DOUBLE_SHORT_PRESS_MSG;
-    }
-    // TOGGLE UNITS METRIC/IMPERIAL (3 short presses)
-    else if (risingEdgeCount == 3 && fallingEdgeCount == 3){
-        buttonEvent = MPB_TREBLE_SHORT_PRESS_MSG;
-    }
-    // TOGGLE CONTROL LAW (4 short + 1 long presses) - enable normal law override in the event of normal law malfunction / mis-behave
-    else if (risingEdgeCount == 4 && fallingEdgeCount == 5){
-        buttonEvent = MPB_QUADRUPLE_SHORT_PRESS_MSG;
-    }
-    // TOGGLE CONTROL LAW (2 short + 1 long presses) - toggle speed mode lock and unlock
-    else if (risingEdgeCount == 2 && fallingEdgeCount == 3){
-        buttonEvent = MPB_DOUBLE_SHORT_LONG_PRESS_MSG;
-    }
-    // DO NOTHING
-    else
-    {
-        buttonEvent = 0x00;
-    }
-
-    /* reset buzzer to off here */
-    buzzer_buttonHandler(0);
-
-    timerPeriod = MPB_TIMER_OV_TIME_LONG;       // resets to "SINGLE_BUTTON_TIMER_OV_TIME_LONG" after each overflow
-    risingEdgeCount = 0;                        // reset to 0
-    fallingEdgeCount = 0;                       // reset to 0
-    mpb_buttonState = MPB_WAITING_STATE;         // reset to 0
-    mpb_execute_event(buttonEvent);         /* calls motorcontrol_mpbCB(buttonEvent) to execute the buttonEvent */
+        // TOGGLE POWER ON/OFF (1 long press)
+        if (risingEdgeCount == 0 && fallingEdgeCount == 1){
+            buttonEvent = MPB_SINGLE_LONG_PRESS_MSG;
+        }
+        // Change Light Mode (1 short press)
+        else if (risingEdgeCount == 1 && fallingEdgeCount == 1){
+            buttonEvent = MPB_SINGLE_SHORT_PRESS_MSG;                             //callback -> lightControl_change();
+        }
+        // TOGGLE BLE Advertising (1 short + 1 long presses)
+        else if (risingEdgeCount == 1 && fallingEdgeCount == 2){
+            buttonEvent = MPB_SINGLE_SHORT_LONG_PRESS_MSG;
+        }
+        // CHANGE SPEED MODE (2 short presses)
+        else if (risingEdgeCount == 2 && fallingEdgeCount == 2){
+            buttonEvent = MPB_DOUBLE_SHORT_PRESS_MSG;
+        }
+        // TOGGLE UNITS METRIC/IMPERIAL (3 short presses)
+        else if (risingEdgeCount == 3 && fallingEdgeCount == 3){
+            buttonEvent = MPB_TREBLE_SHORT_PRESS_MSG;
+        }
+        // TOGGLE CONTROL LAW (4 short + 1 long presses) - enable normal law override in the event of normal law malfunction / mis-behave
+        else if (risingEdgeCount == 4 && fallingEdgeCount == 5){
+            buttonEvent = MPB_QUADRUPLE_SHORT_PRESS_MSG;
+        }
+        // TOGGLE CONTROL LAW (2 short + 1 long presses) - toggle speed mode lock and unlock
+        else if (risingEdgeCount == 2 && fallingEdgeCount == 3){
+            buttonEvent = MPB_DOUBLE_SHORT_LONG_PRESS_MSG;
+        }
+        // DO NOTHING
+        else
+        {
+            buttonEvent = 0x00;
+        }
+        /* reset buzzer to off here */
+        buzzer_buttonHandler(0);
+        timerPeriod = MPB_TIMER_OV_TIME_LONG;       // resets to "SINGLE_BUTTON_TIMER_OV_TIME_LONG" after each overflow
+        risingEdgeCount = 0;                        // reset to 0
+        fallingEdgeCount = 0;                       // reset to 0
+        mpb_buttonState = MPB_WAITING_STATE;         // reset to 0
+        mpb_execute_event(buttonEvent);         /* calls motorcontrol_mpbCB(buttonEvent) to execute the buttonEvent */
 }
-
 /*********************************************************************
  * @fn      mpb_bootAlert
  * @brief   Alarm signal is given when we turn on the dash-board
@@ -319,12 +308,8 @@ void mpb_bootAlert(uint16_t duration, uint8_t bootcase)
  *
  * @return  none
  ************************************************************************/
-//uint8_t messageid = 0;              // for debugginguse only
-
 void mpb_execute_event(uint8_t messageID)
 {
-//    messageid = messageID;  // for debugging use only
-
     switch(messageID)
     {
     case MPB_SINGLE_LONG_PRESS_MSG:       // case = 0x01 - toggle Device Power ON / OFF
@@ -333,6 +318,7 @@ void mpb_execute_event(uint8_t messageID)
             /**** if Powering On -> switch to Power Off ****/
             if(POWER_ON)
             {
+                mpb_timerManager->timerStop();    //added by Chee 18/12/2026
                 POWER_ON = 0;
                 /*  provide soft landing to IQ value, gracefully disable / exit relevant tasks and put system in sleep mode  */
             }
